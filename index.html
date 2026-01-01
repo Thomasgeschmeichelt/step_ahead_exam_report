@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>模考报告生成工具</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script>pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';</script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <!-- 左侧：信息填写区 -->
+        <div class="left-panel">
+            <div class="panel-title">
+                <h1>模考报告生成工具</h1>
+                <div class="test-mode-toggle">
+                    <label for="testModeCheckbox">测试模式</label>
+                    <input type="checkbox" id="testModeCheckbox">
+                </div>
+            </div>
+
+            <!-- PDF上传区 -->
+            <div class="upload-section">
+                <h3>第一步：上传答卷PDF</h3>
+                <div class="upload-area" id="uploadArea">
+                    <input type="file" id="pdfInput" accept=".pdf" style="display: none;">
+                    <div class="upload-placeholder">
+                        <p>点击或拖拽上传PDF文件</p>
+                        <small>仅支持PDF格式</small>
+                    </div>
+                </div>
+                <div id="uploadStatus" class="upload-status"></div>
+            </div>
+
+            <!-- 考试基本信息 -->
+            <div class="form-section">
+                <h3>第二步：考试基本信息</h3>
+                <div class="form-group">
+                    <label>学生姓名：</label>
+                    <input type="text" id="studentName" placeholder="输入学生姓名">
+                </div>
+                <div class="form-group">
+                    <label>试卷名称：</label>
+                    <input type="text" id="testName" placeholder="输入试卷名称">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>布置日期：</label>
+                        <input type="date" id="assignDate">
+                    </div>
+                    <div class="form-group">
+                        <label>提交日期：</label>
+                        <input type="date" id="submitDate">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>规定用时（分钟）：</label>
+                        <input type="number" id="planTime" placeholder="0">
+                    </div>
+                    <div class="form-group">
+                        <label>实际用时（分钟）：</label>
+                        <input type="number" id="actualTime" placeholder="0">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>卷面总分：</label>
+                        <input type="number" id="totalScore" placeholder="0">
+                    </div>
+                    <div class="form-group">
+                        <label>学生得分：</label>
+                        <input type="number" id="studentScore" placeholder="0">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>对应等第：</label>
+                    <select id="grade">
+                        <option value="">请选择</option>
+                        <option value="A*">A* (90～100)</option>
+                        <option value="A">A (80～90)</option>
+                        <option value="B">B (70～80)</option>
+                        <option value="C">C (60～70)</option>
+                        <option value="D">D (50～60)</option>
+                        <option value="E">E (40～50)</option>
+                        <option value="U">U (0～40)</option>
+                    </select>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>助教老师：</label>
+                        <input type="text" id="taTeacher" placeholder="输入助教老师名字">
+                    </div>
+                    <div class="form-group">
+                        <label>批改老师：</label>
+                        <input type="text" id="markingTeacher" placeholder="输入批改老师名字">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 错题选择与归因 -->
+            <div class="form-section">
+                <h3>第三步：错题选择与归因</h3>
+                <button class="btn-add" id="addMistakeBtn">+ 新增错题</button>
+                <div id="mistakeList" class="mistake-list"></div>
+            </div>
+
+            <!-- 考试结果分析 -->
+            <div class="form-section">
+                <h3>第四步：考试结果分析</h3>
+                <div class="question-hint" style="margin-bottom: 12px; width: 100%;">对本次考试的整体表现进行评价，包括：得分情况、知识掌握程度、错误类型分析、与平时表现的对比等。<strong style="color: #667eea;">可以分段书写，用空行分隔不同段落。</strong></div>
+                <textarea id="analysisEditor" class="summary-textarea" placeholder="输入考试结果分析..."></textarea>
+            </div>
+
+            <!-- 提升建议与计划 -->
+            <div class="form-section">
+                <h3>第五步：提升建议与计划</h3>
+                <div class="improvement-questions">
+                    <div class="question-item">
+                        <label>1. 基础知识突破</label>
+                        <div class="question-hint">针对本次考试暴露的知识点薄弱环节，给出具体的复习建议和重点内容</div>
+                        <textarea id="improvement1" class="improvement-textarea" placeholder="输入基础知识突破建议..."></textarea>
+                    </div>
+                    <div class="question-item">
+                        <label>2. 学习习惯改善</label>
+                        <div class="question-hint">关于课堂听讲、笔记整理、作业完成、错题总结等学习习惯方面的建议</div>
+                        <textarea id="improvement2" class="improvement-textarea" placeholder="输入学习习惯改善建议..."></textarea>
+                    </div>
+                    <div class="question-item">
+                        <label>3. 答题规范提升</label>
+                        <div class="question-hint">关于书写工整、步骤完整、审题仔细、时间管理等答题规范方面的要求</div>
+                        <textarea id="improvement3" class="improvement-textarea" placeholder="输入答题规范提升建议..."></textarea>
+                    </div>
+                    <div class="question-item">
+                        <label>4. 学习计划</label>
+                        <div class="question-hint">制定具体的短期学习计划，包括时间安排、复习内容、训练目标等</div>
+                        <textarea id="improvement4" class="improvement-textarea" placeholder="输入学习计划..."></textarea>
+                    </div>
+                    <div class="question-item">
+                        <label>5. 其他建议</label>
+                        <div class="question-hint">其他需要特别提醒或鼓励的内容，如心态调整、家校配合等</div>
+                        <textarea id="improvement5" class="improvement-textarea" placeholder="输入其他建议..."></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Logo上传与设置 -->
+            <div class="form-section">
+                <h3>第六步：Logo设置（可选）</h3>
+                <div class="logo-upload-section">
+                    <div class="form-group">
+                        <label>Logo图片：</label>
+                        <div class="file-upload-area" id="logoUploadArea">
+                            <input type="file" id="logoInput" accept="image/*" style="display: none;">
+                            <p>点击或拖拽上传Logo图片</p>
+                            <p class="upload-hint">（默认使用 img/default logo.png）</p>
+                        </div>
+                        <div id="logoPreview" class="logo-preview" style="display: none;">
+                            <img id="logoImage" src="" alt="Logo">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Logo大小（宽度px）：</label>
+                        <input type="number" id="logoSize" placeholder="200" value="200" min="50" max="600" step="10">
+                        <span class="input-hint">建议范围：50-600px</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 生成按钮 -->
+            <div class="form-section">
+                <button class="btn-generate" id="generateBtn">生成考试报告预览</button>
+            </div>
+        </div>
+
+        <!-- 右侧：PDF预览区 -->
+        <div class="right-panel">
+            <div class="preview-header">
+                <h3>考试报告预览</h3>
+                <button class="btn-download" id="downloadBtn" style="display: none;">下载考试报告PDF</button>
+            </div>
+            <div class="preview-container">
+                <div id="pdfPreview" class="pdf-preview">
+                    <p class="preview-placeholder">填写完信息后，点击"生成考试报告预览"按钮预览报告</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 新增错题对话框 -->
+    <div id="mistakeDialog" class="dialog" style="display: none;">
+        <div class="dialog-content">
+            <div class="dialog-header">
+                <h3>新增错题</h3>
+                <span class="dialog-close">&times;</span>
+            </div>
+            <div class="dialog-body">
+                <div class="form-group">
+                    <label>错题题号：</label>
+                    <input type="text" id="mistakeNumber" placeholder="例如：第1题、第2.3题">
+                </div>
+                <div class="form-group">
+                    <label>扣分分值：</label>
+                    <input type="number" id="mistakeDeduction" placeholder="0" min="0" step="0.5">
+                </div>
+                <div class="form-group">
+                    <label>错题原因：</label>
+                    <select id="mistakeReason">
+                        <option value="">请选择</option>
+                        <option value="calculation">计算粗心</option>
+                        <option value="reading">审题不清</option>
+                        <option value="understanding">题目读不懂</option>
+                        <option value="knowledge">知识点遗忘</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>具体问题：<span style="color: #e74c3c;">*</span></label>
+                    <input type="text" id="knowledgePoint" placeholder="请详细描述该错题的具体问题">
+                </div>
+            </div>
+            <div class="dialog-footer">
+                <button class="btn-cancel">取消</button>
+                <button class="btn-save">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 下载文件名对话框 -->
+    <div id="downloadDialog" class="dialog" style="display: none;">
+        <div class="dialog-content">
+            <div class="dialog-header">
+                <h3>下载考试报告</h3>
+                <span class="dialog-close">&times;</span>
+            </div>
+            <div class="dialog-body">
+                <div class="form-group">
+                    <label>文件名：</label>
+                    <input type="text" id="downloadFilename" placeholder="输入文件名">
+                </div>
+                <p class="info-text">文件将保存为 PDF 格式</p>
+            </div>
+            <div class="dialog-footer">
+                <button class="btn-cancel">取消</button>
+                <button class="btn-confirm">确定下载</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
